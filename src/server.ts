@@ -1,9 +1,9 @@
 import { createApp } from './app';
 import { connectDatabase } from './config/database';
 import { env } from './config/env';
-import { articleService } from './services/articleService';
 import { ensureBootstrapAdmin } from './services/authService';
 import { ensureDefaultCategories } from './services/taxonomyService';
+import { processDueSchedules } from './workers/scheduleWorker';
 
 async function bootstrap() {
   await connectDatabase();
@@ -16,7 +16,7 @@ async function bootstrap() {
   });
 
   const workerInterval = setInterval(() => {
-    articleService.processDueSchedules().catch((err) => {
+    processDueSchedules().catch((err) => {
       console.error('[CMS Schedule Worker]', err);
     });
   }, 30000);

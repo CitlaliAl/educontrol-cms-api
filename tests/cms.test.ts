@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { ScheduleModel } from '../src/models/Schedule';
 import { UserModel } from '../src/models/User';
-import { articleService } from '../src/services/articleService';
+import { processDueSchedules } from '../src/workers/scheduleWorker';
 
 let mongoServer: MongoMemoryServer;
 const app = createApp();
@@ -212,7 +212,7 @@ describe('EduControl CMS API', () => {
       { schedule_id: schedOk.body.schedule_id },
       { $set: { publish_at: new Date(Date.now() - 1000) } }
     );
-    const workerRes = await articleService.processDueSchedules();
+    const workerRes = await processDueSchedules();
     expect(workerRes.processed).toBe(1);
 
     const pubAfter = await request(app).get('/api/v1/public/articles/articulo-con-vista-previa');

@@ -78,8 +78,6 @@ export const articleService = {
     post_type?: PostType;
     q?: string;
   }) {
-    await this.processDueSchedules().catch(() => undefined);
-
     const page = Math.max(1, options.page || 1);
     const per_page = Math.min(100, Math.max(1, options.per_page || 20));
     const [{ items, total }, counts] = await Promise.all([
@@ -457,34 +455,6 @@ export const articleService = {
     };
   },
 
-  async processDueSchedules(): Promise<{ processed: number }> {
-    let processed = 0;
-    while (true) {
-      const due = await editorialArtifactsRepository.claimNextDueSchedule(new Date());
-      if (!due) break;
-
-      try {
-        const article = await articleRepository.findById(due.article_id);
-        if (!article || article.status !== 'scheduled') {
-          await editorialArtifactsRepository.markScheduleExecuted(due.schedule_id);
-          continue;
-        }
-        await this.publishArticle(
-          article.article_id,
-          article.version,
-          due.requested_by,
-          `schedule-${due.schedule_id}`
-        );
-        await editorialArtifactsRepository.markScheduleExecuted(due.schedule_id);
-        processed += 1;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Error desconocido';
-        await editorialArtifactsRepository.markScheduleFailed(due.schedule_id, msg);
-      }
-    }
-    return { processed };
-  },
-
   async createPreview(articleId: string, actorId: string, expiresInSeconds = 86400) {
     const article = await articleRepository.findById(articleId);
     if (!article) throw Errors.notFound('Artículo no encontrado');
@@ -633,8 +603,6 @@ export const articleService = {
     q?: string;
     updated_since?: string;
   }) {
-    await this.processDueSchedules().catch(() => undefined);
-
     let resolvedCategoryId = options.category_id;
     if (!resolvedCategoryId && options.category_slug) {
       const cat = await taxonomyRepository.findCategoryBySlug(options.category_slug);
@@ -668,8 +636,6 @@ export const articleService = {
   },
 
   async getPublicArticleBySlug(slug: string) {
-    await this.processDueSchedules().catch(() => undefined);
-
     const article = await articleRepository.findPublishedBySlug(slug);
     if (!article) throw Errors.notFound('Artículo público no encontrado');
     return hydrateArticleRelations(article);

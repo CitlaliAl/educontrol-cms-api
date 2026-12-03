@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { articleService } from '../services/articleService';
 import { generatorClientService } from '../services/generatorClientService';
 import { Errors } from '../utils/errors';
+import { processDueSchedules } from '../workers/scheduleWorker';
 
 const postTypeEnum = z.enum(['bitacora', 'guia', 'avance', 'reflexion', 'articulo']);
 
@@ -52,6 +53,7 @@ const restoreSchema = z.object({
 export const articleController = {
   async listPanel(req: Request, res: Response, next: NextFunction) {
     try {
+      await processDueSchedules().catch(() => undefined);
       const result = await articleService.listPanelArticles({
         page: req.query.page ? Number(req.query.page) : 1,
         per_page: req.query.per_page ? Number(req.query.per_page) : 20,
@@ -217,6 +219,7 @@ export const articleController = {
 
   async listPublic(req: Request, res: Response, next: NextFunction) {
     try {
+      await processDueSchedules().catch(() => undefined);
       const result = await articleService.listPublicArticles({
         page: req.query.page ? Number(req.query.page) : 1,
         per_page: req.query.per_page ? Number(req.query.per_page) : 20,
@@ -235,6 +238,7 @@ export const articleController = {
 
   async getPublicBySlug(req: Request, res: Response, next: NextFunction) {
     try {
+      await processDueSchedules().catch(() => undefined);
       const article = await articleService.getPublicArticleBySlug(String(req.params.slug));
       res.setHeader('Cache-Control', 'public, max-age=60');
       res.status(200).json(article);
@@ -249,7 +253,7 @@ export const articleController = {
       if (env.internalCronSecret && secret !== env.internalCronSecret) {
         throw Errors.unauthorized('Secreto interno inválido');
       }
-      const result = await articleService.processDueSchedules();
+      const result = await processDueSchedules();
       res.status(200).json(result);
     } catch (error) {
       next(error);
